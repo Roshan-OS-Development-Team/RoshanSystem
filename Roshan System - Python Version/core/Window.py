@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QWidget,
 )
+from typing import TypedDict
 
 with open("styling/window/window.qss", "r") as f:
     window_style = f.read()
@@ -26,8 +27,20 @@ with open("styling/window/window.qss", "r") as f:
 with open("styling/window/window_close_btn.qss", "r") as f:
     close_btn_style = f.read()
 
+with open("styling/window/window_minimize_btn.qss", "r") as f:
+    minimize_btn_style = f.read()
+
+class Vec2(TypedDict):
+    x: int
+    y: int
 
 class Window(QWidget):
+    """
+    The window class for Roshan OS. 
+    Title is the window title. 
+    Size is a tuple of 2 ints representing width and height. 
+    Icon is the icon for the window
+    """
     def __init__(
         self,
         master,
@@ -53,7 +66,6 @@ class Window(QWidget):
 
         self.titlebar = QWidget(self)
         self.titlebar.setGeometry(0, 0, self.width(), 35)
-        self.titlebar.setStyleSheet(window_style)
 
         self.win_ico = QPixmap(icon).scaled(
             20,
@@ -70,13 +82,28 @@ class Window(QWidget):
         self.titlelabel.setText(title)
         self.titlelabel.move(60, 10)
 
+        self.minimize_btn = QPushButton(self)
+        self.minimize_btn.setStyleSheet(minimize_btn_style)
+        self.minimize_btn.setText("-")
+        self.minimize_btn.clicked.connect(self.hide)
+        self.minimize_btn.setGeometry(self.width() - 60, 10, 20, 20)
+
+        def delApp():
+            if not getattr(master, "cached_apps", None):
+                return
+            if master.cached_apps.get(self.__class__.__name__) is None:
+                return
+            del master.cached_apps[self.__class__.__name__]
+
+        self.destroyed.connect(delApp)
+        
         self.close_btn = QPushButton(self)
         self.close_btn.setStyleSheet(close_btn_style)
         self.close_btn.setText("X")
-        self.close_btn.clicked.connect(self.hide)
+        self.close_btn.clicked.connect(self.deleteLater)
         self.close_btn.setGeometry(self.width() - 30, 10, 20, 20)
 
-        self.position: dict[str, int] = {"x": 0, "y": 0}
+        self.position: Vec2 = {"x": 0, "y": 0} # wow position tracking
 
         self.setMouseTracking(True)
 
@@ -87,19 +114,21 @@ class Window(QWidget):
         self._blurredBg = None
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
-        self.startX = int(event.position().x())
-        self.startY = int(event.position().y())
-        self.raise_()
+        if event.position().y() <= 35:
+            self.startX = int(event.position().x())
+            self.startY = int(event.position().y())
+            self.raise_()
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if event.buttons() & Qt.MouseButton.LeftButton:
-            x = self.x() + int(event.position().x()) - self.startX
-            y = self.y() + int(event.position().y()) - self.startY
-            self.position["x"] = x
-            self.position["y"] = y
-            self.move(x, y)
-            self._blurDirty = True
+            if event.position().y() <= 35:
+                x = self.x() + int(event.position().x()) - self.startX
+                y = self.y() + int(event.position().y()) - self.startY
+                self.position["x"] = x
+                self.position["y"] = y
+                self.move(x, y)
+                self._blurDirty = True
         super().mouseMoveEvent(event)
 
     def paintEvent(self, event: QPaintEvent):
@@ -154,13 +183,21 @@ class WebEnginePage(QWebEnginePage):
         self.master = master
     def javaScriptConsoleMessage(self, level: QWebEnginePage.JavaScriptConsoleMessageLevel, message: str, lineNumber: int, sourceID: str, /) -> None:
         if level == QWebEnginePage.JavaScriptConsoleMessageLevel.ErrorMessageLevel:
-            print(f"[ERROR]: {message}")
+            print(f"[ERROR] at Line: {lineNumber} at {sourceID}: {message}")
         elif level == QWebEnginePage.JavaScriptConsoleMessageLevel.WarningMessageLevel:
-            print(f"[WARNING]: {message}")
+            print(f"[WARNING] at Line: {lineNumber} at {sourceID}: {message}")
         else:
-            print(f"[LOG]: {message}")
+            print(f"[LOG] at Line: {lineNumber} at {sourceID}: {message}")
 
-class WebWindow(QWidget):
+class WebWindow(Window):
+    """
+    The web window class for Roshan OS. 
+    Title is the window title. 
+    html_str is the html code to render in the web window.
+    Size is a tuple of 2 ints representing width and height. 
+    Icon is the icon for the window.
+    You could skip html code then do self.webview.load(URL)
+    """
     def __init__(
         self,
         master,
@@ -188,39 +225,7 @@ class WebWindow(QWidget):
         size: tuple[int, int] | None = None,
         icon: str = "textures/generic app.png",
     ):
-        super().__init__(master)
-        if type(size) == tuple:
-            self.resize(size[0], size[1])
-
-        self.background = QWidget(self)
-        self.background.setGeometry(0, 0, self.width(), self.height())
-        self.background.setStyleSheet(
-            "QWidget {"
-            "   border: 2px solid white;"
-            "   border-radius: 10px;"
-            "}"
-        )
-
-        self.background.lower()
-
-        self.titlebar = QWidget(self)
-        self.titlebar.setGeometry(0, 0, self.width(), 35)
-        self.titlebar.setStyleSheet(window_style)
-
-        self.win_ico = QPixmap(icon).scaled(
-            20,
-            20,
-            Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.SmoothTransformation,
-        )
-
-        self.icolabel = QLabel(self)
-        self.icolabel.setPixmap(self.win_ico)
-        self.icolabel.move(10, 10)
-
-        self.titlelabel = QLabel(self)
-        self.titlelabel.setText(title)
-        self.titlelabel.move(60, 10)
+        super().__init__(master, title, size, icon)
 
         self.webview = QWebEngineView(self)
         self.webview.settings().setAttribute(
@@ -231,91 +236,10 @@ class WebWindow(QWidget):
         self.webview.setHtml(html_str, QUrl("about:blank"))
         self.webview.setGeometry(0, 40, self.width(), self.height() - 40)
 
-        self.close_btn = QPushButton(self)
-        self.close_btn.setStyleSheet(close_btn_style)
-        self.close_btn.setText("X")
-        self.close_btn.clicked.connect(self.hide)
-        self.close_btn.setGeometry(self.width() - 30, 10, 20, 20)
-
-        self.position: dict[str, int] = {"x": 0, "y": 0}
-
-        self.setMouseTracking(True)
-
-        self.startX: int = 0
-        self.startY: int = 0
-
-        self._blurDirty = True
-        self._blurredBg: QImage | None = None
-
-    def mousePressEvent(self, event: QMouseEvent) -> None:
-        self.startX = int(event.position().x())
-        self.startY = int(event.position().y())
-        self.raise_()
-        super().mousePressEvent(event)
-
-    def mouseMoveEvent(self, event: QMouseEvent) -> None:
-        if event.buttons() & Qt.MouseButton.LeftButton:
-            x = self.x() + int(event.position().x()) - self.startX
-            y = self.y() + int(event.position().y()) - self.startY
-            self.position["x"] = x
-            self.position["y"] = y
-            self.move(x, y)
-            self._blurDirty = True
-        super().mouseMoveEvent(event)
-
-    def paintEvent(self, event: QPaintEvent):
-        painter: QPainter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        clipPath: QPainterPath = QPainterPath()
-        clipPath.addRoundedRect(self.rect(), 10, 10)
-        painter.setClipPath(clipPath)
-
-        if self.parentWidget():
-
-            if self._blurDirty or self._blurredBg is None:
-
-                self.hide()
-
-                background: QPixmap = self.parentWidget().grab(self.geometry()) # type: ignore
-
-                self.show()
-
-                blur: QGraphicsBlurEffect = QGraphicsBlurEffect(self)
-                blur.setBlurRadius(15)
-                blur.setBlurHints(QGraphicsBlurEffect.BlurHint.PerformanceHint)
-
-                scene: QGraphicsScene = QGraphicsScene()
-                item: QGraphicsPixmapItem = QGraphicsPixmapItem()
-                item.setPixmap(background)
-                item.setGraphicsEffect(blur)
-                scene.addItem(item)
-
-                self._blurredBg = QImage(self.size(), QImage.Format.Format_ARGB32_Premultiplied)
-                self._blurredBg.fill(Qt.GlobalColor.transparent)
-
-                imagePainter: QPainter = QPainter(self._blurredBg)
-
-                scene.render(imagePainter, QRectF(), QRectF(0, 0, self.width(), self.height()))
-
-                imagePainter.end()
-
-                self._blurDirty = False
-
-            painter.drawImage(0, 0, self._blurredBg)
-
-        painter.setBrush(QColor(0, 0, 0, 140))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.drawRect(self.rect())
-
-        super().paintEvent(event)
-
 
 if __name__ == "__main__":
     import sys
 
     app = QApplication(sys.argv)
-    window = QWidget()
-    window.resize(960, 480)
-    WebWindow(window, size=(960, 480)).move(0, 0)
-    window.show()
+    WebWindow(None, size=(960, 480)).show()
     sys.exit(app.exec())

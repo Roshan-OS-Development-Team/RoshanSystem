@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from base_messagebox import MessageBoxYesNo, MessageBoxYesNoCancel
+from .base_messagebox import MessageBoxYesNo, MessageBoxYesNoCancel
 
 
 class InfoMessageBoxYesNo(MessageBoxYesNo):

@@ -27,6 +27,7 @@ class PackageManager(core.Window):
         super().__init__(
             master, "Package Manager", (960, 480), "textures/packagemanager.png"
         )
+        self.master = master
         self.packages = requests.get(
             "https://raw.githubusercontent.com/Roshan-OS-Development-Team/packages/main/packages.json"
         )
@@ -161,6 +162,8 @@ class PackageManager(core.Window):
         with open("apps.json", "w") as f:
             json.dump(appsJSON, f, indent=4)
 
+        self.master.load_apps()
+
         self.drawGUI()
 
     def uninstallApp(self, app: str):
@@ -175,7 +178,9 @@ class PackageManager(core.Window):
         appsJSON.pop(app)
 
         with open("apps.json", "w") as f:
-            json.dump(dict(sorted(appsJSON)), f, indent=4)
+            json.dump(appsJSON, f, indent=4)
+
+        self.master.load_apps()
 
         self.drawGUI()
 

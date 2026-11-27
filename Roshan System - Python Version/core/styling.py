@@ -2,6 +2,10 @@ import os
 
 
 def get_qss_styles(filepath: str) -> dict[str, str]:
+    """
+    Gets all qss files from a certain directory and puts them into a dict to be used.
+    The keys are the filenames without the extension and the values are the file contents.
+    """
     styles: dict[str, str] = {}
     with os.scandir(filepath) as files:
         for file in files:

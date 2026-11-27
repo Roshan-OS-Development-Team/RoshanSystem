@@ -1,5 +1,8 @@
 QWidget {
-    background-color: rgba(60, 60, 60, 240);
+    background-color: transparent;
+    border: none;
+    border-left: 1px solid white;
+    border-radius: 0px;
 }
 
 QScrollBar {

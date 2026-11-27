@@ -79,26 +79,10 @@ class Calculator(core.Window):
         self.expression_lbl.setText(self.expression)
 
     def evaluate_expression(self):
-
-        for operator in self.operators:
-            if operator in self.expression:
-                expression = [float(item.strip()) for item in self.expression.split(operator)]
-                result: float = 0.0
-                for num in expression:
-                    match operator:
-                        case "+":
-                            result += num
-                        case "-":
-                            result -= num
-                        case "*":
-                            result *= num
-                        case "/":
-                            if 0 in expression:
-                                self.expression_lbl.setText("Error: Cannot Divide by 0")
-                                return
-                            result /= num
-                self.changeLabelText(result)
-                return
+        result = eval(self.expression)
+        self.clear()
+        self.expression_lbl.setText(f"{result:,}")
+        return
 
     def changeLabelText(self, result: float):
         if result % 1 == 0:

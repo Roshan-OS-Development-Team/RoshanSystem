@@ -6,5 +6,5 @@ QPushButton {
 }
 
 QPushButton:hover {
-    background-color: rgba(30, 30, 30, 230);
+    background-color: rgba(0, 0, 0, 230);
 }

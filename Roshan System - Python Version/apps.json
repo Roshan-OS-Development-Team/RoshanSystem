@@ -6,7 +6,6 @@
         "taskbar_btn": true,
         "icon": "textures/browser.png"
     },
-
     "Calculator": {
         "module": "apps",
         "class_or_func": "Calculator",
@@ -14,7 +13,6 @@
         "taskbar_btn": true,
         "icon": "textures/calculator.png"
     },
-
     "File Explorer": {
         "module": "apps",
         "class_or_func": "FileExplorer",
@@ -22,7 +20,6 @@
         "taskbar_btn": true,
         "icon": "textures/explorer.png"
     },
-
     "Image Viewer": {
         "module": "apps",
         "class_or_func": "ImageViewer",
@@ -30,7 +27,6 @@
         "taskbar_btn": true,
         "icon": "textures/imageviewer.png"
     },
-
     "Notepad": {
         "module": "apps",
         "class_or_func": "Notepad",
@@ -38,7 +34,6 @@
         "taskbar_btn": true,
         "icon": "textures/notepad.png"
     },
-
     "Paint": {
         "module": "apps",
         "class_or_func": "Paint",
@@ -46,7 +41,6 @@
         "taskbar_btn": true,
         "icon": "textures/paint.png"
     },
-
     "Run": {
         "module": "apps",
         "class_or_func": "Run",
@@ -54,7 +48,6 @@
         "taskbar_btn": true,
         "icon": "textures/run.png"
     },
-
     "Terminal": {
         "module": "apps",
         "class_or_func": "Terminal",
@@ -62,7 +55,6 @@
         "taskbar_btn": true,
         "icon": "textures/terminal.png"
     },
-
     "Package Manager": {
         "module": "packageManager",
         "class_or_func": "PackageManager",

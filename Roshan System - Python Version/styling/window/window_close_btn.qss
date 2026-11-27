@@ -1,6 +1,7 @@
 QPushButton {
     background-color: #cf0000;
     border-radius: 5%;
+    border: 1px solid white;
 }
 QPushButton::hover {
     background-color: #960000;

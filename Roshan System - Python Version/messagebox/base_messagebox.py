@@ -68,6 +68,7 @@ class MessageBoxYesNoCancel(MessageBoxYesNo):
         self.cancelBtn.clicked.connect(self.deleteLater)
         self.cancelBtn.setStyleSheet(style["button"])
 
+
 def main():
     app = QApplication(["--style=fusion"])
     win = QMainWindow()

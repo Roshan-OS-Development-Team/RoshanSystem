@@ -99,15 +99,16 @@ class LoginPage(QWidget):
 
         self.loginBtn = QPushButton(self)
         self.loginBtn.setStyleSheet(
-            "QPushButton {"
-            "   background-color: rgba(75, 0, 255, 204);"
-            "   border-radius: 10px;"
-            "   border: none;"
-            "   padding: 8px 16px;"
-            "}"
-            "QPushButton:hover {"
-            "   background-color: rgba(60, 0, 255, 204);"
-            "}"
+            """QPushButton {
+    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(75, 0, 255, 204), stop:1 rgba(0, 0, 255, 204));
+    border: 1px solid white;
+    border-radius: 10px;
+    padding: 8px 16px;
+}
+
+QPushButton:hover {
+    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(75, 0, 205, 204), stop:1 rgba(0, 0, 205, 204));
+}"""
         )
 
         if os.path.exists("login_details.json"):

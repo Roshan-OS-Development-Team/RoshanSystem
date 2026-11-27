@@ -1,6 +1,5 @@
 [project]
 name = "Roshan System - Python Version"
-version = "19.200826"
 dependences = [
     "pyside6",
     "pyside6_addons",

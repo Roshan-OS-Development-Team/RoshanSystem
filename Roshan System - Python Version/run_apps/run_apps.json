@@ -1,45 +1,45 @@
 {
-    "browser": {
+    "Browser": {
         "module": "apps",
         "class_or_func": "Browser"
     },
 
-    "calculator": {
+    "Calculator": {
         "module": "apps",
         "class_or_func": "Calculator"
     },
 
-    "file explorer": {
+    "FileExplorer": {
         "module": "apps",
         "class_or_func": "FileExplorer"
     },
 
-    "image viewer": {
+    "ImageViewer": {
         "module": "apps",
         "class_or_func": "ImageViewer"
     },
 
-    "notepad": {
+    "Notepad": {
         "module": "apps",
         "class_or_func": "Notepad"
     },
 
-    "paint": {
+    "Paint": {
         "module": "apps",
         "class_or_func": "Paint"
     },
 
-    "terminal": {
+    "Terminal": {
         "module": "apps",
         "class_or_func": "Terminal"
     },
 
-    "package manager": {
+    "PackageManager": {
         "module": "packageManager",
         "class_or_func": "PackageManager"
     },
 
-    "rosver": {
+    "Rosver": {
         "module": "run_apps",
         "class_or_func": "Rosver"
     }
