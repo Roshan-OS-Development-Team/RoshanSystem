@@ -27,7 +27,7 @@ class Rosver(core.Window):
         self.os_name_lbl.move(100, 50)
 
         self.version_label = QLabel(self)
-        self.version_label.setText("Version 20 | 20.241126.2105.PvB2")
+        self.version_label.setText("Version 20 | 20.2811.1217")
         self.version_label.setStyleSheet(style["text_lbl"])
         self.version_label.move(20, 120)
 
