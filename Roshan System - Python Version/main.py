@@ -58,14 +58,6 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 # ==== TYPE DEFINING ====
 
-
-class SettingsJson(TypedDict):
-    fullscreen: bool
-    background: str
-    messagebox_shutdown: bool
-    taskbar_alignment: Literal["left", "center"]
-
-
 class AppEntry(TypedDict):
     module: str
     class_or_func: str
@@ -73,23 +65,9 @@ class AppEntry(TypedDict):
     taskbar_btn: bool
     icon: str
 
-
 # ==== END OF TYPE DEFINING ====
 
-# ==== SETTINGS LOADING ====
-
-if os.path.exists("settings.json") and os.path.getsize("settings.json") > 0:
-    with open("settings.json") as f:
-        settings: SettingsJson = json.load(f)
-else:
-    settings: SettingsJson = {
-        "background": "textures/background7.png",
-        "fullscreen": True,
-        "messagebox_shutdown": True,
-        "taskbar_alignment": "center",
-    }
-
-# ==== END OF SETTINGS LOADING ====
+settings: core.SettingsJson = core.get_settings()
 
 if not os.path.exists("packages"):
     os.mkdir("packages")
@@ -99,9 +77,6 @@ if not os.path.exists("user_dir"):
 style: dict[str, str] = core.get_qss_styles("styling/main") | core.get_qss_styles(
     "styling/settings"
 )
-
-type dick = dict
-
 
 class App(QMainWindow):
     def __init__(self) -> None:

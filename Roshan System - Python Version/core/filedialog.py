@@ -18,22 +18,14 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from .styling import get_qss_styles
 
-with open("styling/filedialog/button.qss", "r") as f:
-    button_style = f.read()
-
-with open("styling/filedialog/entry.qss", "r") as f:
-    entry_style = f.read()
-
-with open("styling/filedialog/filebar.qss", "r") as f:
-    filebar_style = f.read()
-
-with open("styling/filedialog/fileoptionsbox.qss", "r") as f:
-    file_options_box = f.read()
-
-with open("styling/filedialog/scrollbar.qss", "r") as f:
-    scrollbar_style = f.read()
-
+style = get_qss_styles("styling/filedialog")
+button_style = style["button"]
+entry_style = style["entry"]
+filebar_style = style["filebar"]
+file_options_box = style["fileoptionsbox"]
+scrollbar_style = style["scrollbar"]
 
 class SaveFileDialog(Window):
     def __init__(

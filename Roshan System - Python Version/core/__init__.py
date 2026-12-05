@@ -8,7 +8,8 @@ from .qtSwitch import (  # Imports everything needed from qtSwitch
     VerticalSwitch,
 )
 from .styling import get_qss_styles  # Imports styling
-from .Window import WebWindow, Window  # Imports everything from Window
+from .Window import WebWindow, Window, WindowTk  # Imports everything from Window
+from .settings import get_settings, SettingsJson
 
 __all__ = (
     "HorizontalSwitch",
@@ -19,4 +20,7 @@ __all__ = (
     "Window",
     "get_qss_styles",
     "stichHTMLFile",
+    "WindowTk",
+    "get_settings",
+    "SettingsJson"
 )

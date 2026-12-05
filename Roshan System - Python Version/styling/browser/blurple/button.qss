@@ -3,6 +3,7 @@ QPushButton {
     border: 1px solid white;
     border-radius: 10px;
     padding: 8px 16px;
+	color: white;
 }
 
 QPushButton:hover {

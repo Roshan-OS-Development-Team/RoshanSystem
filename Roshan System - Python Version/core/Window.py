@@ -1,4 +1,7 @@
-from PySide6.QtCore import QRectF, Qt, QUrl
+import customtkinter as ctk
+import tkinter as tk
+
+from PySide6.QtCore import QRectF, Qt, QUrl, QTimer
 from PySide6.QtGui import (
     QColor,
     QImage,
@@ -7,6 +10,7 @@ from PySide6.QtGui import (
     QPainterPath,
     QPaintEvent,
     QPixmap,
+    QWindow,
 )
 from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -21,14 +25,15 @@ from PySide6.QtWidgets import (
 )
 from typing import TypedDict
 
-with open("styling/window/window.qss", "r") as f:
-    window_style = f.read()
+from .styling import get_qss_styles
 
-with open("styling/window/window_close_btn.qss", "r") as f:
-    close_btn_style = f.read()
+style: dict[str, str] = get_qss_styles("styling/window")
 
-with open("styling/window/window_minimize_btn.qss", "r") as f:
-    minimize_btn_style = f.read()
+window_style = style["window"]
+
+close_btn_style = style["window_close_btn"]
+
+minimize_btn_style = style["window_minimize_btn"]
 
 class Vec2(TypedDict):
     x: int
@@ -43,11 +48,11 @@ class Window(QWidget):
     """
     def __init__(
         self,
-        master,
-        title: str = "ROSW",
-        size: tuple[int, int] | None = None,
-        icon: str = "textures/generic app.png",
-    ):
+            master: QWidget | None = None,
+            title: str = "ROSW",
+            size: tuple[int, int] | None = None,
+            icon: str = "textures/generic app.png",
+    ) -> None:
         super().__init__(master)
         if type(size) == tuple:
             self.resize(size[0], size[1])
@@ -200,7 +205,7 @@ class WebWindow(Window):
     """
     def __init__(
         self,
-        master,
+        master: QWidget | None = None,
         title: str = "ROSW",
         html_str: str = """<!DOCTYPE html>
 <html lang="en">
@@ -236,10 +241,43 @@ class WebWindow(Window):
         self.webview.setHtml(html_str, QUrl("about:blank"))
         self.webview.setGeometry(0, 40, self.width(), self.height() - 40)
 
+class WindowTk(Window):
+    def __init__(
+            self,
+            tk_app: tk.Tk | ctk.CTk,
+            master: QWidget | None = None,
+            title: str = "ROSW Tk Window",
+            size: tuple[int, int] | None = None,
+            icon: str = "textures/generic app.png"
+        ) -> None:
+        super().__init__(master, title, size, icon)
+
+        self.tk_app = tk_app
+        self.tk_app.overrideredirect(True)
+        self.tk_app.withdraw()
+        self.tk_app.update()
+        self.tk_app.deiconify()
+
+        self.tk_container = QWidget.createWindowContainer(QWindow.fromWinId(tk_app.winfo_id()), self)
+        self.tk_container.setGeometry(0, 30, self.width(), self.height() - 30)
+
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.tk_mainloop)
+        self.timer.start(16)
+
+    def tk_mainloop(self):
+        try:
+            self.tk_app.update()
+        except tk.TclError:
+            self.timer.stop()
 
 if __name__ == "__main__":
     import sys
 
     app = QApplication(sys.argv)
-    WebWindow(None, size=(960, 480)).show()
+    root = ctk.CTk()
+    btn = ctk.CTkButton(root, text="WOW TKINTER IN QT 6.12")
+    btn.pack()
+    win = WindowTk(root)
+    win.show()
     sys.exit(app.exec())
