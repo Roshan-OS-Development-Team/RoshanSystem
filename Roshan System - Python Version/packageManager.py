@@ -37,8 +37,8 @@ class PackageManager(core.Window):
         self.packagesJSON = self.packages.json()
 
         if (
-            os.path.exists("installed_packages.json")
-            and os.path.getsize("installed_packages.json") > 0
+                os.path.exists("installed_packages.json")
+                and os.path.getsize("installed_packages.json") > 0
         ):
             with open("installed_packages.json") as f:
                 self.installedPackages = json.load(f)
@@ -68,6 +68,16 @@ class PackageManager(core.Window):
 
         self.tabView.addTab(self.runAppsTab, "Run Apps")
 
+        self.stylesTab = QScrollArea(self.tabView)
+        self.stylesTab.setWidgetResizable(True)
+        self.stylesTabWidget = QWidget(self.appsTab)
+        self.stylesTabLayout = QVBoxLayout(self.stylesTabWidget)
+        self.stylesTabLayout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.stylesTab.setWidget(self.stylesTabWidget)
+        self.stylesTab.setStyleSheet(style["appbar"])
+
+        self.tabView.addTab(self.stylesTab, "Styles")
+
         self.drawGUI()
 
     def drawGUI(self):
@@ -78,11 +88,11 @@ class PackageManager(core.Window):
         for packageName in self.packagesJSON:
             packageJSON = self.packagesJSON[packageName]
             isPackageInstalled = (
-                packageName in self.installedPackages
-                and os.path.splitext(
-                    os.path.basename(unquote(packageJSON["download_link"]))
-                )[0]
-                in os.listdir("packages")
+                    packageName in self.installedPackages
+                    and os.path.splitext(
+                os.path.basename(unquote(packageJSON["download_link"]))
+            )[0]
+                    in os.listdir("packages")
             )
             appBar = QWidget()
             appBar.setStyleSheet(style["appbar"])
@@ -131,6 +141,16 @@ class PackageManager(core.Window):
                             lambda checked, app=packageName: self.installRunApp(app)
                         )
                     self.runAppsTabLayout.addWidget(appBar)
+                case "style":
+                    if isPackageInstalled:
+                        installOrUninstallBtn.clicked.connect(
+                            lambda checked, style=packageName: self.uninstallStyle(style)
+                        )
+                    else:
+                        installOrUninstallBtn.clicked.connect(
+                            lambda checked, style=packageName: self.installStyle(style)
+                        )
+                    self.stylesTabLayout.addWidget(appBar)
 
     def installApp(self, app: str):
         appRequest = requests.get(self.packagesJSON[app]["download_link"])
@@ -226,6 +246,51 @@ class PackageManager(core.Window):
 
         with open("run_apps/run_apps.json", "w") as f:
             json.dump(runAppsJSON, f, indent=4)
+
+    def installStyle(self, style: str):
+        self.installedPackages.append(style)
+        styleRequest = requests.get(self.packagesJSON[style]["download_link"])
+        styleRequest.raise_for_status()
+
+        with open("temp.zip", "wb") as f:
+            f.write(styleRequest.content)
+
+        shutil.unpack_archive("temp.zip", "temp")
+        os.remove("temp.zip")
+
+        if os.path.exists(f"temp/{style}"):
+            with os.scandir(f"temp/{style}") as files:
+                for file in files:
+                    if not file.is_dir(): continue
+                    shutil.copytree(file.path, "styling")
+        else:
+            with os.scandir("temp") as files:
+                for file in files:
+                    if not file.is_dir(): continue
+                    shutil.copytree(file.path, "styling")
+
+        with open("installed_packages.json", "w") as f:
+            json.dump(self.installedPackages, f, indent=4)
+
+        shutil.rmtree("temp")
+        self.drawGUI()
+
+    def uninstallStyle(self, style: str):
+        self.installedPackages.remove(style)
+
+        def deleteStyle(filepath: str):
+            if not os.path.isdir(filepath): return
+            shutil.rmtree(f"{filepath}/{style}")
+
+        with os.scandir("styling") as files:
+            for file in files:
+                if not file.is_dir(): continue
+                deleteStyle(file.path)
+
+        with open("installed_packages.json", "w") as f:
+            json.dump(self.installedPackages, f, indent=4)
+
+        self.drawGUI()
 
 
 if __name__ == "__main__":
