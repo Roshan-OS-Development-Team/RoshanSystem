@@ -1,9 +1,0 @@
-QPushButton {
-    background-color: transparent;
-    border-radius: 10px;
-    border: none;
-}
-
-QPushButton:hover {
-    background-color: rgba(30, 30, 30, 240);
-}

@@ -1,422 +1,508 @@
-# yes before you ask i do use python 3.15.2 so the lazy import syntax is normal
+from time import perf_counter
 
-# ==== NORMAL IMPORTS ====
+start_time = perf_counter()
 
+from PIL import Image, ImageTk
+from messagebox import MessageBoxYesNo
+import customtkinter as ctk
 import os
+import subprocess
 import json
+import sys
+from gui.window import WindowPackManager
+from login_page import LoginPage
+import importlib
+from typing import TypedDict
+from tkinter import Event
 
-# ==== NORMAL IMPORTS ====
-
-# ==== LAZY IMPORTS ====
-
-lazy import sys
-lazy import importlib
-lazy from typing import TypedDict, Literal
-
-try:
-    from PySide6.QtCore import Qt
-    from PySide6.QtGui import QPixmap, QResizeEvent, QCloseEvent, QImage
-    from PySide6.QtWidgets import (
-        QApplication,
-        QMainWindow,
-        QPushButton,
-        QWidget,
-        QTabWidget,
-        QHBoxLayout,
-        QGridLayout,
-        QVBoxLayout,
-        QScrollArea,
-        QLabel,
-        QComboBox,
-    )
-except ModuleNotFoundError:
-    os.system("pip install PySide6")
-    from PySide6.QtCore import Qt
-    from PySide6.QtGui import QPixmap, QResizeEvent, QCloseEvent, QImage
-    from PySide6.QtWidgets import (
-        QApplication,
-        QMainWindow,
-        QPushButton,
-        QWidget,
-        QTabWidget,
-        QHBoxLayout,
-        QGridLayout,
-        QVBoxLayout,
-        QScrollArea,
-        QLabel,
-        QComboBox,
-    )
+os.chdir(os.path.abspath(os.path.dirname(__file__)))
 
 
-lazy import core
-lazy from login_page import LoginPage
-lazy import messagebox
+class Settings(TypedDict):
+    background: str
+    fullscreen: bool
+    messagebox_shutdown: bool
+    appearance_mode: str
+    color_theme: str
+    login_on_boot: bool
 
-# ==== END OF LAZY IMPORTS ====
 
-os.chdir(os.path.dirname(os.path.abspath(__file__)))
-
-# ==== TYPE DEFINING ====
-
-class AppEntry(TypedDict):
-    module: str
-    class_or_func: str
-    startmenu_btn: bool
-    taskbar_btn: bool
-    icon: str
-
-# ==== END OF TYPE DEFINING ====
-
-settings: core.SettingsJson = core.get_settings()
-
-if not os.path.exists("packages"):
-    os.mkdir("packages")
-if not os.path.exists("user_dir"):
-    os.mkdir("user_dir")
-
-style: dict[str, str] = core.get_qss_styles("styling/main") | core.get_qss_styles(
-    "styling/settings"
+AppEntry = TypedDict(
+    "AppEntry",
+    {
+        "name": str,
+        "module": str,
+        "class": str,
+        "taskbar_button": bool,
+        "startmenu_button": bool,
+        "icon": str,
+    },
 )
 
-class App(QMainWindow):
-    def __init__(self) -> None:
+class Apps(TypedDict):
+    apps: list[AppEntry]
+
+settings: Settings = {
+    "background": "textures/background7.png",
+    "fullscreen": True,
+    "messagebox_shutdown": True,
+    "appearance_mode": "dark",
+    "color_theme": "blue",
+    "login_on_boot": True
+}
+if os.path.exists("settings.json"):
+    with open("settings.json", "r") as f:
+        settings: Settings = json.load(f)
+
+with open("apps.json", "r") as f:
+    apps: Apps = json.load(f)
+
+class InternalAppEntry(TypedDict):
+    instance: WindowPackManager
+    icon: str
+
+ctk.set_appearance_mode(settings["appearance_mode"])
+ctk.set_default_color_theme(settings["color_theme"])
+
+
+class App(ctk.CTk):
+    def __init__(self):
         super().__init__()
-        self.startmenu_visible: bool = False
-        self.setWindowTitle("Roshan System")
-        self.setWindowIcon(QPixmap("textures/Start.png"))
+        self.title("Roshan System")
 
-        self.apps_ref: dict[str, type[core.Window]] = {"Settings": Settings}
-        self.cached_apps: dict[str, core.Window] = {}
-
-        self.background = QImage(settings["background"])
-
-        self.backgroundLabel = QLabel(self)
-        self.backgroundLabel.setGeometry(0, 0, self.width(), self.height())
-
-        self.taskbar = QWidget(self)
-        self.taskbar.setStyleSheet(style["taskbar"])
-        self.taskbarLayout = QHBoxLayout(self.taskbar)
-
-        self.start_menu = QWidget(self)
-        self.start_menu.setStyleSheet(style["startmenu"])
-        self.apps_viewport = QScrollArea(self.start_menu)
-        self.apps_viewport.setGeometry(50, 0, 250, 400)
-        self.apps_viewport.setStyleSheet(style["scrollbar"])
-        self.apps_frame = QWidget()
-        self.apps_frame_layout = QVBoxLayout(self.apps_frame)
-        self.apps_viewport.setWidget(self.apps_frame)
-        self.apps_viewport.setWidgetResizable(True)
-        self.shutdown_button = QPushButton(self.start_menu)
-        self.shutdown_button.setGeometry(0, 350, 50, 50)
-        self.shutdown_button.clicked.connect(
-            self.shutdown if settings["messagebox_shutdown"] else self._shutdown
-        )
-        self.shutdown_button.setStyleSheet(style["button"])
-        self.shutdown_button_ico = QPixmap("textures/close.png").scaled(
-            50,
-            50,
-            Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.SmoothTransformation,
-        )
-        self.shutdown_button.setIcon(self.shutdown_button_ico)
-        self.shutdown_button.setIconSize(self.shutdown_button_ico.size())
-        self.start_menu.hide()
-
-        if settings["taskbar_alignment"].lower() == "center":
-            self.taskbarLayout.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        elif settings["taskbar_alignment"].lower() == "left":
-            self.taskbarLayout.setAlignment(Qt.AlignmentFlag.AlignLeft)
-
-        self.load_apps()
-        self.loginpage = LoginPage(self)
-        self.loginpage_alive = True
-        self.loginpage.destroyed.connect(
-            lambda: setattr(self, "loginpage_alive", False)
-        )
-
-    def load_apps(self):
-        with open("apps.json") as f:
-            apps: dict[str, AppEntry] = json.load(f)
-
-        for widget in self.taskbar.findChildren(QPushButton):
-            widget.deleteLater()
-
-        for widget in self.apps_frame.findChildren(QPushButton):
-            widget.deleteLater()
-
-        self.startmenu_btn = QPushButton(self.taskbar)
-        self.startmenu_ico = QPixmap("textures/Start.png").scaled(
-            70,
-            70,
-            Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.SmoothTransformation,
-        )
-        self.startmenu_btn.setIcon(self.startmenu_ico)
-        self.startmenu_btn.setIconSize(self.startmenu_ico.size())
-        self.startmenu_btn.setFixedSize(70, 70)
-        self.startmenu_btn.clicked.connect(self.toggle_start_menu)
-
-        self.taskbarLayout.addWidget(self.startmenu_btn)
-
-        for key, value in apps.items():
-            app_module = importlib.import_module(value["module"])
-            app_ref = getattr(app_module, value["class_or_func"])
-            self.apps_ref[key.replace(" ", "")] = app_ref
-            app_ico = QPixmap(value["icon"]).scaled(
-                70,
-                70,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-
-            if value["taskbar_btn"]:
-                taskbar_btn = QPushButton(self.taskbar)
-                taskbar_btn.setFixedSize(70, 70)
-                taskbar_btn.setIcon(app_ico)
-                taskbar_btn.setStyleSheet(style["button"])
-                taskbar_btn.setIconSize(app_ico.size())
-                taskbar_btn.clicked.connect(
-                    lambda checked, app=key.replace(" ", ""): self.open_app(app)
-                )
-                self.taskbarLayout.addWidget(taskbar_btn)
-            if value["startmenu_btn"]:
-                startmenu_btn = QPushButton(self.apps_frame)
-                startmenu_btn.setFixedSize(200, 80)
-                startmenu_btn.setIcon(app_ico)
-                startmenu_btn.setStyleSheet(style["button"])
-                startmenu_btn.setIconSize(app_ico.size())
-                startmenu_btn.clicked.connect(
-                    lambda checked, app=key.replace(" ", ""): self.open_app(app)
-                )
-                startmenu_btn.setText(key)
-                self.apps_frame_layout.addWidget(startmenu_btn)
-
-        self.settings_ico = QPixmap("textures/settings.png").scaled(
-            70,
-            70,
-            Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.SmoothTransformation,
-        )
-
-        self.settings_taskbar_btn = QPushButton(self.taskbar)
-        self.settings_taskbar_btn.setFixedSize(70, 70)
-        self.settings_taskbar_btn.setIcon(self.settings_ico)
-        self.settings_taskbar_btn.setStyleSheet(style["button"])
-        self.settings_taskbar_btn.setIconSize(self.settings_ico.size())
-        self.settings_taskbar_btn.clicked.connect(
-            lambda checked, app="Settings": self.open_app(app)
-        )
-        self.taskbarLayout.addWidget(self.settings_taskbar_btn)
-
-        self.settings_start_btn = QPushButton(self.apps_frame)
-        self.settings_start_btn.setFixedSize(200, 80)
-        self.settings_start_btn.setIcon(self.settings_ico)
-        self.settings_start_btn.setStyleSheet(style["button"])
-        self.settings_start_btn.setIconSize(self.settings_ico.size())
-        self.settings_start_btn.clicked.connect(
-            lambda checked, app="Settings": self.open_app(app)
-        )
-        self.settings_start_btn.setText("Settings")
-        self.apps_frame_layout.addWidget(self.settings_start_btn)
-
-    def change_background(self, filepath: str) -> None:
-        self.background.load(filepath)
-        self.backgroundLabel.setPixmap(
-            QPixmap.fromImage(self.background).scaled(
-                self.width(),
-                self.height(),
-                Qt.AspectRatioMode.IgnoreAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-        )
-        for val in self.cached_apps.values():
-            val._blurDirty = True
-            val.update()
-        settings["background"] = filepath
-
-    def open_app(self, app: str) -> None:
-        if app in self.cached_apps:
-            _app = self.cached_apps[app]
-            _app.move(_app.position["x"], _app.position["y"])
-            _app.show()
+        if settings["fullscreen"]:
+            self.attributes("-fullscreen", True)
         else:
-            _app = self.apps_ref[app](self)
-            self.cached_apps[app] = _app
-            _app.move(0, 0)
-            _app.show()
+            self.geometry("1200x800")
+        self.update_idletasks()
 
-    def toggle_start_menu(self) -> None:
-        if not self.startmenu_visible:
-            self.start_menu.show()
-            self.start_menu.setFixedSize(300, 400)
-            if settings["taskbar_alignment"] == "center":
-                self.start_menu.move(self.width() // 2 - 150, self.height() - 500)
-            elif settings["taskbar_alignment"] == "left":
-                self.start_menu.move(10, self.height() - 500)
-        else:
-            self.start_menu.hide()
-
-        self.startmenu_visible = not self.startmenu_visible
-
-    def _shutdown(self) -> None:
-        with open("settings.json", "w") as f:
-            json.dump(settings, f, indent=4)
-
-        self.deleteLater()
-
-    def shutdown(self) -> None:
-        def handle_shutdown(shutdown_accepted: bool) -> None:
-            if shutdown_accepted:
-                self._shutdown()
-
-        msg = messagebox.InfoMessageBoxYesNo(
-            self,
-            "Do you want to shutdown?",
-            "Do you want to shutdown?",
-            handle_shutdown,
-        )
-        msg.move(0, 0)
-        msg.show()
-
-    def closeEvent(self, event: QCloseEvent) -> None:
-        with open("settings.json", "w") as f:
-            json.dump(settings, f, indent=4)
         if settings["messagebox_shutdown"]:
-            self.shutdown()
+            self.protocol("WM_DELETE_WINDOW", self.shutdown)
         else:
+            self.protocol("WM_DELETE_WINDOW", self._shutdown)
+
+        self.backgroundimg = Image.open(settings["background"])
+        self.backgroundctk = ctk.CTkImage(
+            self.backgroundimg, size=(self.winfo_width(), self.winfo_height())
+        )
+        self.background = ctk.CTkLabel(self, text="", image=self.backgroundctk)
+        self.background.pack(fill="both", side="top")
+        self.bind("<Configure>", self.resize_background)
+        if not os.path.exists("user_dir"):
+            os.makedirs("user_dir")
+        self.taskbar = ctk.CTkFrame(
+            self,
+            width=self.winfo_width(),
+            corner_radius=50,
+        )
+
+        # Start Menu Stuff
+        startbtnimg = Image.open("textures/startmenu.png")
+        startbtnimgctk = ctk.CTkImage(startbtnimg, size=(70, 70))
+        self.startbtn = ctk.CTkButton(
+            self.taskbar,
+            image=startbtnimgctk,
+            text="",
+            bg_color="transparent",
+            fg_color="transparent",
+            width=70,
+            height=70,
+            hover_color=("#b8b8b8", "#343435"),
+            command=self.toggle_start_menu,
+        )
+        self.startbtn.pack(side="left")
+
+        self.startmenu = ctk.CTkScrollableFrame(self, width=300, height=400)
+
+        self.startmenuopened = False
+
+        self.searchmenu = ctk.CTkScrollableFrame(self, width=300, height=400)
+
+        self.apps: dict[str, InternalAppEntry] = {}
+
+        self.app_search_bar = ctk.CTkEntry(
+            self.taskbar, height=70, placeholder_text="Enter App Name", width=210
+        )
+        self.app_search_bar.pack(side="left")
+
+        for app in apps["apps"]:
+            app_module = importlib.import_module(app["module"])
+            app_class = getattr(app_module, app["class"])
+            app_instance = app_class(self)
+            app_ico = Image.open(app["icon"])
+            app_ico.thumbnail((60, 60))
+            app_ico_ctk = ctk.CTkImage(app_ico, size=app_ico.size)
+            if app.get("taskbar_button"):
+                ctk.CTkButton(
+                    self.taskbar,
+                    image=app_ico_ctk,
+                    text="",
+                    bg_color="transparent",
+                    fg_color="transparent",
+                    width=70,
+                    height=70,
+                    hover_color=("#b8b8b8", "#343435"),
+                    command=lambda app=app_instance: self.open_app(app),
+                ).pack(side="left")
+            if app.get("startmenu_button"):
+                ctk.CTkButton(
+                    self.startmenu,
+                    text=app["name"],
+                    image=app_ico_ctk,
+                    compound="left",
+                    border_spacing=5,
+                    bg_color="transparent",
+                    fg_color="transparent",
+                    hover_color=("#b8b8b8", "#343435"),
+                    command=lambda app=app_instance: self.open_app(app),
+                ).pack(side="top", fill="x")
+
+            self.apps[app["name"].lower()] = {
+                "instance": app_instance,
+                "icon": app["icon"],
+            }
+
+        ctrl_panel = self.create_ctrl_panel()
+
+        self.apps["control panel"] = {
+            "instance": ctrl_panel,
+            "icon": "textures/ctrlpanel.png",
+        }
+
+        ctrl_panel_ico = Image.open("textures/ctrlpanel.png")
+        ctrl_panel_ico.thumbnail((50, 50))
+        ctrl_panel_ico_ctk = ctk.CTkImage(ctrl_panel_ico, size=ctrl_panel_ico.size)
+        ctk.CTkButton(
+            self.taskbar,
+            text="",
+            image=ctrl_panel_ico_ctk,
+            border_width=0,
+            fg_color="transparent",
+            hover_color=("#b8b8b8", "#343435"),
+            width=70,
+            height=70,
+            command=lambda: self.open_app(ctrl_panel),
+        ).pack(side="left")
+
+        ctk.CTkButton(
+            self.startmenu,
+            text="Control Panel",
+            image=ctrl_panel_ico_ctk,
+            fg_color="transparent",
+            border_width=0,
+            hover_color=("#b8b8b8", "#343435"),
+            compound="left",
+            border_spacing=20,
+            command=lambda: self.open_app(ctrl_panel),
+        ).pack(side="top", fill="x")
+
+        shutdownimg = Image.open("textures/closeicon.png")
+        shutdownimgctk = ctk.CTkImage(shutdownimg, size=(70, 70))
+        self.shutdownbtn = ctk.CTkButton(
+            self.taskbar,
+            border_width=0,
+            width=70,
+            height=70,
+            hover_color=("#b8b8b8", "#343435"),
+            text="",
+            bg_color="transparent",
+            fg_color="transparent",
+            image=shutdownimgctk,
+        )
+
+        self.startmenuio = ctk.CTkFrame(self, width=50, height=410)
+        self.startmenuio.pack_propagate(False)
+
+        start_shutdownimgctk = ctk.CTkImage(shutdownimg, size=(40, 40))
+
+        self.start_shutdownbtn = ctk.CTkButton(
+            self.startmenuio,
+            border_width=0,
+            width=50,
+            height=50,
+            hover_color=("#b8b8b8", "#343435"),
+            text="",
+            bg_color="transparent",
+            fg_color="transparent",
+            image=start_shutdownimgctk,
+        )
+        self.start_shutdownbtn.pack(side="bottom")
+
+        if settings["messagebox_shutdown"]:
+            self.shutdownbtn.configure(command=self.shutdown)
+            self.start_shutdownbtn.configure(command=self.shutdown)
+        if not settings["messagebox_shutdown"]:
+            self.shutdownbtn.configure(command=self._shutdown)
+            self.start_shutdownbtn.configure(command=self._shutdown)
+        self.shutdownbtn.pack(side="left")
+
+        if settings["appearance_mode"] == "Light":
+            for btn in self.taskbar.winfo_children():
+                if type(btn) == ctk.CTkButton:
+                    btn.configure(hover_color="#b8b8b8")
+
+            for btn in self.startmenu.winfo_children():
+                if type(btn) == ctk.CTkButton:
+                    btn.configure(hover_color="#b8b8b8")
+
+            for btn in self.searchmenu.winfo_children():
+                if type(btn) == ctk.CTkButton:
+                    btn.configure(hover_color="#b8b8b8")
+
+        self.update()
+        self.update_idletasks()
+
+        if settings["login_on_boot"]:
+            self.login_page = LoginPage(self, self.winfo_width(), self.winfo_height())
+            self.login_page.lift()
+            self.login_page.place(x=0, y=0)
+
+        self.app_search_bar.bind("<KeyRelease>", self.handle_search)
+        self.after(200, self.change_win_ico)
+
+    def handle_search(self, event=None):
+        for widget in self.searchmenu.winfo_children():
+            widget.destroy()
+
+        for app in self.apps:
+            if self.app_search_bar.get().lower() in app:
+                app_img = Image.open(self.apps[app]["icon"])  # type: ignore
+                app_img.thumbnail((50, 50))
+                app_img_ctk = ctk.CTkImage(app_img, size=app_img.size)
+                ctk.CTkButton(
+                    self.searchmenu,
+                    image=app_img_ctk,
+                    text=app.title(),
+                    hover_color=("#b8b8b8", "#343435"),
+                    border_width=0,
+                    fg_color="transparent",
+                    compound="left",
+                    border_spacing=20,
+                    command=lambda app=self.apps[app]["instance"]: self.open_app(app),
+                ).pack(pady=5, fill="x")
+
+        self.searchmenu.place(x=70, y=self.winfo_height() - 480)
+
+    @staticmethod
+    def open_app(app: WindowPackManager):
+        app.place(x=app.position["x"], y=app.position["y"])
+        app.lift()
+
+    def resize_background(self, event: Event):
+        if event.widget == self:
+            self.backgroundctk.configure(size=(self.winfo_width(), self.winfo_height()))
+            self.background.configure(image=self.backgroundctk)
+            self.taskbar.configure(width=self.winfo_width(), height=70)
+            self.taskbar.pack_propagate(False)
+            self.taskbar.place(x=0, y=self.winfo_height() - 70)
+
+    def toggle_start_menu(self):
+        if not self.startmenuopened:
+            self.startmenu.place(x=50, y=self.winfo_height() - 480)
+            self.startmenuio.place(x=0, y=self.winfo_height() - 480)
+            self.searchmenu.place_forget()
+            self.app_search_bar.set("")
+            self.app_search_bar.configure(placeholder_text="Enter app name")
+            self.startmenuopened = True
+        else:
+            self.startmenu.place_forget()
+            self.startmenuio.place_forget()
+            self.startmenuopened = False
+
+    def _shutdown(self):
+        with open("settings.json", "w") as f:
+            json.dump(settings, f, indent=4)
+        self.destroy()
+
+    def shutdown(self):
+        ShutdownMsgBox = MessageBoxYesNo(
+            self,
+            "Shutdown",
+            "Are you sure you want to shutdown",
+            self._shutdown,
+            image="textures/information.png",
+        )
+        ShutdownMsgBox.place(x=60, y=60)
+
+    def change_background(self, filepath: str):
+        self.backgroundimg = Image.open(filepath)
+        self.backgroundctk = ctk.CTkImage(
+            self.backgroundimg, size=(self.winfo_width(), self.winfo_height())
+        )
+        settings["background"] = filepath
+        self.background.configure(image=self.backgroundctk)
+
+    def create_ctrl_panel(self) -> WindowPackManager:
+        ctrl_panel = WindowPackManager(
+            self, "Control Panel", (960, 480), "textures/ctrlpanel.png"
+        )
+
+        tabs = ctk.CTkTabview(ctrl_panel)
+
+        tabs_list: list[str] = ["Personalization", "Preferences"]
+
+        for tab in tabs_list:
+            tabs.add(tab)
+
+        personalization_tab = ctk.CTkScrollableFrame(tabs.tab("Personalization"))
+        personalization_tab.pack(fill="both", expand=True)
+
+        background_choices = None
+
+        def _change_appearance_mode(appearance_mode: str):
+            if appearance_mode == "Light":
+
+                settings["appearance_mode"] = "Light"
+                ctk.set_appearance_mode(appearance_mode)
+
+            elif appearance_mode == "Dark":
+
+                settings["appearance_mode"] = "Dark"
+                ctk.set_appearance_mode(appearance_mode)
+
+        def _restart_os():
+            subprocess.Popen((sys.executable, "main.py"))
             self._shutdown()
 
-    def resizeEvent(self, event: QResizeEvent) -> None:
-        super().resizeEvent(event)
+        def _change_color_theme(color_theme: str):
+            if color_theme == "dark-blue":
+                settings["color_theme"] = "dark-blue"
+                _restart_os()
+            elif color_theme == "blue":
+                settings["color_theme"] = "blue"
+                _restart_os()
+            elif color_theme == "green":
+                settings["color_theme"] = "green"
+                _restart_os()
 
-        background = QPixmap.fromImage(self.background).scaled(
-            self.width(),
-            self.height(),
-            Qt.AspectRatioMode.IgnoreAspectRatio,
-            Qt.TransformationMode.SmoothTransformation,
+        appearance_mode_switch = ctk.CTkOptionMenu(
+            master=personalization_tab,
+            values=["Dark", "Light"],
+            command=_change_appearance_mode,
+        )
+        appearance_mode_switch.pack(side="top", pady=5, padx=5)
+        appearance_mode_switch.set(settings["appearance_mode"])
+
+        color_mode_switch = ctk.CTkOptionMenu(
+            personalization_tab,
+            values=["dark-blue", "blue", "green"],
+            command=_change_color_theme,
+        )
+        color_mode_switch.pack(side="top", pady=5, padx=5)
+
+        color_mode_switch.set(settings["color_theme"])
+
+        background_choices = ctk.CTkFrame(personalization_tab)
+        background_choices.pack(side="top")
+
+        row_num: int = 0
+        column_num: int = 0
+        background_num: int = 0
+
+        for file in os.listdir("textures"):
+            if "background" in file:
+                file_path = f"textures/background{background_num}.png"
+                img = Image.open(file_path)
+                img.thumbnail(size=(100, 100))
+                imgctk = ctk.CTkImage(img, size=img.size)
+                ctk.CTkButton(
+                    background_choices,
+                    text="",
+                    fg_color="transparent",
+                    hover_color=("#b8b8b8", "#343435"),
+                    image=imgctk,
+                    width=100,
+                    height=100,
+                    command=lambda background=file_path: self.change_background(
+                        background
+                    ),
+                ).grid(row=row_num, column=column_num)
+                column_num += 1
+                background_num += 1
+            if column_num == 5:
+                row_num += 1
+                column_num = 0
+
+        preferences_frame = ctk.CTkScrollableFrame(tabs.tab("Preferences"))
+        preferences_frame.pack(fill="both", expand=True)
+
+        shutdown_var = ctk.BooleanVar(value=False)
+
+        def _messagebox_shutdown():
+            if shutdown_var.get():
+                self.shutdownbtn.configure(command=self.shutdown)
+                self.protocol("WM_DELETE_WINDOW", self.shutdown)
+                settings["messagebox_shutdown"] = True
+            elif not shutdown_var.get():
+                self.shutdownbtn.configure(command=self._shutdown)
+                self.protocol("WM_DELETE_WINDOW", self._shutdown)
+                settings["messagebox_shutdown"] = False
+
+        messagebox_shutdown_switch = ctk.CTkSwitch(
+            preferences_frame,
+            text="Toggle Messagebox Shutdown",
+            variable=shutdown_var,
+            command=_messagebox_shutdown,
+        )
+        if settings["messagebox_shutdown"]:
+            messagebox_shutdown_switch.select()
+
+        messagebox_shutdown_switch.pack(side="top")
+
+        fullscreen_var = ctk.BooleanVar(value=False)
+
+        def _fullscreen():
+            if not fullscreen_var.get():
+                self.attributes(" -fullscreen", False)
+                settings["fullscreen"] = False
+            elif fullscreen_var.get():
+                self.attributes("-fullscreen", True)
+                settings["fullscreen"] = True
+
+        fullscreen_switch = ctk.CTkSwitch(
+            preferences_frame,
+            text="Toggle Fullscreen",
+            variable=fullscreen_var,
+            command=_fullscreen,
         )
 
-        self.taskbar.setGeometry(0, self.height() - 80, self.width(), 80)
-        self.backgroundLabel.setGeometry(0, 0, self.width(), self.height())
-        self.backgroundLabel.setPixmap(background)
-
-        if self.loginpage_alive:
-            self.loginpage.setGeometry(0, 0, self.width(), self.height())
-
-
-# ==== SETTINGS APP ====
-
-
-class Settings(core.Window):
-    def __init__(self, master: App) -> None:
-        super().__init__(master, "Settings", (960, 480), "textures/settings.png")
-        self.contents = QTabWidget(self)
-        self.contents.setStyleSheet(style["contents"])
-        self.contents.setGeometry(0, 35, 960, 445)
-
-        self.personalization = QScrollArea()
-        self.personalization.setStyleSheet(style["scrollbar"])
-        self.personalization_tab = QWidget()
-        self.personalization.setWidget(self.personalization_tab)
-        self.personalization.setWidgetResizable(True)
-        self.personalization_layout = QVBoxLayout(self.personalization_tab)
-        self.personalization_layout.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-        self.backgrounds = QWidget(self.personalization_tab)
-        self.backgrounds.setStyleSheet("background-color: rgba(0, 0, 0, 204)")
-        self.backgrounds_layout = QGridLayout(self.backgrounds)
-        self.personalization_layout.addWidget(self.backgrounds)
-
-        row: int = 0
-        col: int = 0
-
-        with os.scandir("textures") as files:
-            for file in files:
-                if not "background" in file.name:
-                    continue
-
-                col += 1
-                if col >= 5:
-                    col = 0
-                    row += 1
-
-                bg_button = QPushButton(self.backgrounds)
-                bg_button.setFixedSize(75, 75)
-                img = QPixmap(file.path).scaled(
-                    75,
-                    75,
-                    Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.SmoothTransformation,
-                )
-                bg_button.setIcon(img)
-                bg_button.setIconSize(img.size())
-                bg_button.setStyleSheet(style["bg_button"])
-                bg_button.clicked.connect(
-                    lambda checked, path=file.path: master.change_background(path)
-                )
-                self.backgrounds_layout.addWidget(bg_button, row, col)
-
-        self.contents.addTab(self.personalization, "Personalization")
-
-        self.preferences = QScrollArea()
-        self.preferences.setWidgetResizable(True)
-        self.preferences_widget = QWidget()
-        self.preferences_layout = QVBoxLayout(self.preferences_widget)
-        self.preferences.setWidget(self.preferences_widget)
-
-        def change_fullscreen(is_fullscreen: bool) -> None:
-            if is_fullscreen:
-                master.showFullScreen()
-            else:
-                master.resize(1200, 800)
-                master.showNormal()
-
-            settings["fullscreen"] = is_fullscreen
-
-        self.fullscreen_switch = core.HorizontalSwitch(
-            self.preferences, "Fullscreen Off", "Fullscreen On", change_fullscreen
-        )
-        self.preferences_layout.addWidget(self.fullscreen_switch)
         if settings["fullscreen"]:
-            self.fullscreen_switch.handleSwitch()
+            fullscreen_switch.select()
 
-        def handle_taskbar(alignment: Literal["center", "left"]) -> None:
-            if alignment == "Center":
-                master.taskbarLayout.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-            else:
-                master.taskbarLayout.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        fullscreen_switch.pack(side="top")
 
-            settings["taskbar_alignment"] = alignment
+        login_on_boot_var = ctk.BooleanVar(value=False)
 
-        self.taskbar_layout_combobox = QComboBox(self.preferences_widget)
-        self.taskbar_layout_combobox.addItems(["center", "left"])
-        if settings["taskbar_alignment"] == "center":
-            self.taskbar_layout_combobox.setCurrentIndex(0)
-        else:
-            self.taskbar_layout_combobox.setCurrentIndex(1)
+        def _login_on_boot():
+            if login_on_boot_var.get():
+                settings["login_on_boot"] = False
+            elif not login_on_boot_var.get():
+                settings["login_on_boot"] = True
 
-        self.taskbar_layout_combobox.currentIndexChanged.connect(
-            lambda checked: handle_taskbar(self.taskbar_layout_combobox.currentText()) # type: ignore
+        login_on_boot_switch = ctk.CTkSwitch(
+            preferences_frame,
+            text="Toggle login on boot",
+            variable=login_on_boot_var,
+            command=_login_on_boot
         )
-        self.taskbar_layout_combobox.setStyleSheet(style["combox"])
-        self.preferences_layout.addWidget(self.taskbar_layout_combobox)
 
-        self.contents.addTab(self.preferences, "Preferences")  # ik ik its crazy
+        if settings["login_on_boot"]:
+            login_on_boot_switch.select()
 
+        login_on_boot_switch.pack(side="top")
 
-# ==== END OF SETTINGS APP ====
+        tabs.pack(fill="both", expand=True)
 
+        return ctrl_panel
 
-def main():
-    app: QApplication = QApplication(sys.argv)
-    win: App = App()
-    if settings["fullscreen"]:
-        win.showFullScreen()
-    else:
-        win.resize(1200, 800)
-        win.show()
-
-    sys.exit(app.exec())
+    def change_win_ico(self):
+        winico = Image.open("textures/startmenu.png")
+        winicotitle = ImageTk.PhotoImage(winico.resize((16, 16)))
+        self.iconphoto(False, winicotitle)  # type: ignore
 
 
 if __name__ == "__main__":
-    main()
+    root = App()
+    end_time = perf_counter()
+    print(f"Startup time: {end_time - start_time:.2f}s")
+    root.mainloop()

@@ -1,5 +1,0 @@
-QWidget {
-    background-color: rgba(0, 0, 0, 153);
-    border: 1px solid white;
-    border-radius: 10%;
-}
