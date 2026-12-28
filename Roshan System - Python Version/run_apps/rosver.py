@@ -27,7 +27,7 @@ class Rosver(core.Window):
         self.os_name_lbl.move(100, 50)
 
         self.version_label = QLabel(self)
-        self.version_label.setText("Version 20 | 20.2811.1217")
+        self.version_label.setText("Version 20 | 21.2812.1909")
         self.version_label.setStyleSheet(style["text_lbl"])
         self.version_label.move(20, 120)
 
@@ -41,7 +41,7 @@ Roshan OS code and sell it for profit.
 You can share the original or modified
 code with anyone.
 You can also change how downstream
-users recieve this os.
+users receive this os.
 You can run and modify the software
 internally without making it public
 but you must include the MIT License
@@ -54,7 +54,7 @@ portions of this os
         self.contributors_label = QLabel(self)
         self.contributors_label.setText("""
 Contributors:
-* Roshan (Lead Developler)
+* Roshan (Lead Developer)
 * A cool black hole (Artist)
 * Asier_Diamond (
      Making 3 backgrounds
