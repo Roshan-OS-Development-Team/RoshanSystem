@@ -72,8 +72,7 @@ class App(ctk.CTk):
 
         if settings["fullscreen"]:
             self.attributes("-fullscreen", True)
-        else:
-            self.geometry("1200x800")
+        self.geometry("1200x800")
         self.update_idletasks()
 
         if settings["messagebox_shutdown"]:
@@ -453,7 +452,7 @@ class App(ctk.CTk):
 
         def _fullscreen():
             if not fullscreen_var.get():
-                self.attributes(" -fullscreen", False)
+                self.attributes("-fullscreen", False)
                 settings["fullscreen"] = False
             elif fullscreen_var.get():
                 self.attributes("-fullscreen", True)
