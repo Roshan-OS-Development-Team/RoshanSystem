@@ -1,1 +1,1 @@
-print("Your a fucking retard if you think you can run this fucking package directly")
+print("Your an idiot if you think you can run this package directly")
