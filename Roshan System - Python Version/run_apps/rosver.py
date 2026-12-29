@@ -41,12 +41,12 @@ Roshan OS code and sell it for profit.
 You can share the original or modified
 code with anyone.
 You can also change how downstream
-users receive this os.
+users receive this OS.
 You can run and modify the software
 internally without making it public
 but you must include the MIT License
 text in all copies or substantial
-portions of this os
+portions of this OS.
 """)
         self.text_lbl.setStyleSheet(style["text_lbl"])
         self.text_lbl.move(20, 160)
