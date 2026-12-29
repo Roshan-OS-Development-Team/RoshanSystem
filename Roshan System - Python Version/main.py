@@ -373,6 +373,9 @@ class App(ctk.CTk):
             elif color_theme == "green":
                 settings["color_theme"] = "green"
                 _restart_os()
+            elif color_theme == "gold":
+                settings["color_theme"] = "gold"
+                _restart_os()
 
         appearance_mode_switch = ctk.CTkOptionMenu(
             master=personalization_tab,
@@ -384,7 +387,7 @@ class App(ctk.CTk):
 
         color_mode_switch = ctk.CTkOptionMenu(
             personalization_tab,
-            values=["dark-blue", "blue", "green"],
+            values=["dark-blue", "blue", "green", "gold"],
             command=_change_color_theme,
         )
         color_mode_switch.pack(side="top", pady=5, padx=5)
